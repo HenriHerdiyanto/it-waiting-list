@@ -3,6 +3,7 @@ import { coerceDateKey, parseDateKey } from './date';
 import { formatPicNames } from './pic';
 import { roadmapProgress } from './roadmap';
 import { getScheduleStatus } from './schedule';
+import * as XLSX from 'xlsx';
 
 const CSV_HEADERS = [
   'No',
@@ -55,10 +56,10 @@ export function getDisplayDescription(item) {
   return String(item.deskripsi ?? '');
 }
 
-export function requestsToCsv(items, offset = 0, allRequests = []) {
+function buildRows(items, offset, allRequests) {
   const byId = new Map(allRequests.map((item) => [String(item.id), item]));
 
-  const rows = items.map((item, index) => {
+  return items.map((item, index) => {
     const progress = roadmapProgress(item.roadmap);
     const shiftedBy = item.tergeserOleh
       ? byId.get(String(item.tergeserOleh))
@@ -94,8 +95,19 @@ export function requestsToCsv(items, offset = 0, allRequests = []) {
       item.urutan ?? '',
     ];
   });
+}
 
+export function requestsToCsv(items, offset = 0, allRequests = []) {
+  const rows = buildRows(items, offset, allRequests);
   return [CSV_HEADERS, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+export function downloadExcel(filename, items, offset = 0, allRequests = []) {
+  const rows = buildRows(items, offset, allRequests);
+  const worksheet = XLSX.utils.aoa_to_sheet([CSV_HEADERS, ...rows]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Requests');
+  XLSX.writeFile(workbook, filename);
 }
 
 export function downloadCsv(filename, content) {

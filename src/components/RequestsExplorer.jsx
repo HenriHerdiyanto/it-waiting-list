@@ -15,7 +15,7 @@ import {
   getVisibleRequests,
   isFilterActive,
 } from '../utils/order';
-import { downloadCsv, requestsToCsv, todayStamp } from '../utils/format';
+import { downloadExcel, todayStamp } from '../utils/format';
 import { useData } from '../contexts/DataContext';
 import { useToastContext } from '../contexts/ToastContext';
 import Tabs from './Tabs';
@@ -161,11 +161,13 @@ export default function RequestsExplorer({
       return;
     }
 
-    downloadCsv(
-      `it-request-${activeTab}-${todayStamp()}.csv`,
-      requestsToCsv(visibleRequests, 0, requests),
+    downloadExcel(
+      `it-request-${activeTab}-${todayStamp()}.xlsx`,
+      visibleRequests,
+      0,
+      requests,
     );
-    notify('File CSV berhasil diunduh.');
+    notify('File Excel berhasil diunduh.');
   };
 
   const handleMove = async (id, direction) => {

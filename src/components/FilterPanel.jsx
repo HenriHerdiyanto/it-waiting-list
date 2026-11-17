@@ -100,7 +100,7 @@ export default function FilterPanel({
         )}
 
         <button type="button" className="btn btn-outline" onClick={onExport} disabled={!canExport}>
-          ⬇️ Export CSV
+          ⬇️ Export Excel
         </button>
       </div>
     </div>
