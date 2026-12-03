@@ -2,36 +2,69 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
-import { ADMIN_PASS, ADMIN_USER } from '../config';
+import { fetchSession, loginAdmin, logoutAdmin, UNAUTHORIZED_EVENT } from '../api';
 
-const AUTH_KEY = 'isAuth';
+// Penanda lama dari versi yang login-nya hanya di browser. Dihapus agar tidak dipakai lagi.
+const LEGACY_AUTH_KEY = 'isAuth';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    () => localStorage.getItem(AUTH_KEY) === 'true',
-  );
+  // 'checking' | 'in' | 'out'. Status login sekarang ditentukan oleh cookie sesi di server.
+  const [status, setStatus] = useState('checking');
 
-  const login = useCallback((username, password) => {
-    if (username === ADMIN_USER && password === ADMIN_PASS) {
-      setIsLoggedIn(true);
-      localStorage.setItem(AUTH_KEY, 'true');
-      return true;
+  useEffect(() => {
+    let active = true;
+
+    try {
+      localStorage.removeItem(LEGACY_AUTH_KEY);
+    } catch {
+      // localStorage diblokir: tidak masalah, status login tidak lagi disimpan di sana.
     }
-    return false;
+
+    fetchSession()
+      .then((session) => {
+        if (active) setStatus(session?.authenticated ? 'in' : 'out');
+      })
+      .catch(() => {
+        if (active) setStatus('out');
+      });
+
+    const handleUnauthorized = () => setStatus('out');
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+
+    return () => {
+      active = false;
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
   }, []);
 
-  const logout = useCallback(() => {
-    setIsLoggedIn(false);
-    localStorage.removeItem(AUTH_KEY);
+  /** Melempar Error berisi pesan dari server jika login gagal. */
+  const login = useCallback(async (username, password) => {
+    await loginAdmin(username, password);
+    setStatus('in');
+    return true;
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await logoutAdmin();
+    } finally {
+      setStatus('out');
+    }
   }, []);
 
   const value = useMemo(
-    () => ({ isLoggedIn, login, logout }),
-    [isLoggedIn, login, logout],
+    () => ({
+      isLoggedIn: status === 'in',
+      checking: status === 'checking',
+      login,
+      logout,
+    }),
+    [status, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

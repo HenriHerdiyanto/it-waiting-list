@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -35,11 +36,16 @@ import {
   sortPics,
 } from '../services/picStore';
 import { useToastContext } from './ToastContext';
+import { useAuth } from './AuthContext';
 
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
   const { notify } = useToastContext();
+  const { isLoggedIn } = useAuth();
+  // Perbaikan urutan/migrasi data hanya disimpan oleh admin yang login.
+  // Pengunjung halaman publik tidak boleh (dan tidak bisa) menulis ke database.
+  const pendingMigration = useRef([]);
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,30 +64,35 @@ export function DataProvider({ children }) {
       const raw = await fetchRequests();
       const { ordered, changed } = prepareRequests(Array.isArray(raw) ? raw : []);
       setRequests(ordered);
-
-      // Sembuhkan urutan dan migrasi field baru sekali saja, lalu simpan permanen.
-      if (changed.length > 0) {
-        try {
-          await saveBatch(changed);
-        } catch (error) {
-          notify(
-            `Data termuat, tetapi gagal menyimpan pembaruan data: ${error.message}`,
-            'warning',
-          );
-        }
-      }
+      pendingMigration.current = changed;
     } catch (error) {
       setLoadError(error.message || 'Gagal memuat data request.');
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, []);
 
   useEffect(() => {
     // Memuat data adalah sinkronisasi dengan API eksternal; setState terjadi setelah await.
     // oxlint-disable-next-line react/set-state-in-effect
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!isLoggedIn || loading) return;
+
+    const changed = pendingMigration.current;
+    if (changed.length === 0) return;
+    pendingMigration.current = [];
+
+    // Sembuhkan urutan dan migrasi field baru sekali saja, lalu simpan permanen.
+    saveBatch(changed).catch((error) => {
+      notify(
+        `Data termuat, tetapi gagal menyimpan pembaruan data: ${error.message}`,
+        'warning',
+      );
+    });
+  }, [isLoggedIn, loading, notify]);
 
   useEffect(() => {
     let active = true;

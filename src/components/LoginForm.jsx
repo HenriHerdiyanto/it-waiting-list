@@ -37,8 +37,6 @@ export default function LoginForm({ form, onChange, onSubmit, onCancel }) {
           Batal
         </button>
       </div>
-
-      <p className="hint">Kredensial admin dapat diubah lewat variabel VITE_ADMIN_USER / VITE_ADMIN_PASS.</p>
     </form>
   );
 }

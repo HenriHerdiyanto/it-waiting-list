@@ -11,7 +11,7 @@ function safeNext(value) {
 }
 
 export default function LoginPage() {
-  const { isLoggedIn, login } = useAuth();
+  const { isLoggedIn, checking, login } = useAuth();
   const { notify } = useToastContext();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -19,17 +19,24 @@ export default function LoginPage() {
 
   const [form, setForm] = useState({ username: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   if (isLoggedIn) return <Navigate to={next} replace />;
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
 
-    if (login(form.username, form.password)) {
+    setSubmitting(true);
+    try {
+      await login(form.username, form.password);
       notify('Berhasil login sebagai admin.');
       navigate(next, { replace: true });
-    } else {
-      notify('Username atau password salah.', 'error');
+    } catch (error) {
+      notify(error.message || 'Username atau password salah.', 'error');
+      setForm((previous) => ({ ...previous, password: '' }));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -110,14 +117,13 @@ export default function LoginPage() {
             </div>
           </label>
 
-          <button type="submit" className="btn btn-primary btn-block">
-            Masuk
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            disabled={submitting || checking}
+          >
+            {submitting ? 'Memeriksa...' : 'Masuk'}
           </button>
-
-          <p className="hint login-hint">
-            Kredensial dapat diubah lewat variabel <code>VITE_ADMIN_USER</code>{' '}
-            dan <code>VITE_ADMIN_PASS</code>.
-          </p>
 
           <Link to="/" className="login-back">
             ← Kembali ke halaman publik

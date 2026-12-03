@@ -10,5 +10,5 @@ function derivePicsUrl(url) {
 export const PICS_API_URL =
   import.meta.env.VITE_PIC_API_URL || derivePicsUrl(API_URL);
 
-export const ADMIN_USER = import.meta.env.VITE_ADMIN_USER || 'admin';
-export const ADMIN_PASS = import.meta.env.VITE_ADMIN_PASS || 'admin123';
+// Endpoint login di server. Kredensial admin TIDAK lagi disimpan di frontend.
+export const AUTH_URL = String(import.meta.env.VITE_AUTH_URL || '/api/auth').replace(/\/+$/, '');

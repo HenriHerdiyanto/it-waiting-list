@@ -1,7 +1,21 @@
-import { API_URL, PICS_API_URL } from './config';
+import { API_URL, AUTH_URL, PICS_API_URL } from './config';
+
+export const UNAUTHORIZED_EVENT = 'itwl:unauthorized';
+
+function errorMessage(detail, status) {
+  if (!detail) return `Permintaan ke server gagal (${status}).`;
+  try {
+    const parsed = JSON.parse(detail);
+    if (parsed && typeof parsed.message === 'string') return parsed.message;
+  } catch {
+    // Body bukan JSON; pakai teks apa adanya.
+  }
+  return detail;
+}
 
 async function request(url, options = {}) {
   const config = {
+    credentials: 'same-origin',
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -18,7 +32,12 @@ async function request(url, options = {}) {
     } catch {
       // Abaikan kegagalan membaca body error.
     }
-    throw new Error(detail || `Permintaan ke server gagal (${response.status}).`);
+    if (response.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+    const error = new Error(errorMessage(detail, response.status));
+    error.status = response.status;
+    throw error;
   }
 
   if (response.status === 204) return null;
@@ -71,3 +90,15 @@ export const updatePic = (id, payload) =>
 
 export const deletePic = (id) =>
   request(`${PICS_API_URL}/${id}`, { method: 'DELETE' });
+
+/* ---------------------------------- Auth --------------------------------- */
+
+export const loginAdmin = (username, password) =>
+  request(`${AUTH_URL}/login`, {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  });
+
+export const logoutAdmin = () => request(`${AUTH_URL}/logout`, { method: 'POST' });
+
+export const fetchSession = () => request(`${AUTH_URL}/me`, { cache: 'no-store' });

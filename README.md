@@ -200,10 +200,23 @@ Vercel menjalankan `api/index.js` sebagai serverless function. Disk function itu
 
 Cloudinary tetap didukung sebagai alternatif (`VITE_CLOUDINARY_CLOUD_NAME` + `VITE_CLOUDINARY_UPLOAD_PRESET`); lihat bagian Upload Lampiran.
 
-Login admin default:
+### Login admin (diperiksa di server)
 
-- Username: `admin`
-- Password: `admin123`
+Login diverifikasi oleh `api/index.js`. Password disimpan sebagai hash scrypt di environment variable, dan sesi disimpan di cookie `httpOnly` yang ditandatangani. Semua endpoint tulis (`POST`/`PUT`/`DELETE` request & PIC, dan upload) menolak permintaan tanpa sesi login (401). Endpoint baca (`GET`) tetap publik untuk halaman read-only.
+
+1. Buat hash password dan secret sesi:
+   ```bash
+   node scripts/hashPassword.js "password-baru-yang-kuat"
+   ```
+2. Isi hasilnya di `.env` lokal dan di Vercel → Settings → Environment Variables:
+   ```env
+   ADMIN_USERNAME=admin
+   ADMIN_PASSWORD_HASH=scrypt$...
+   AUTH_SECRET=...
+   ```
+3. Redeploy. Jika variabel ini kosong, login dan semua perubahan data ditolak (aman secara default).
+
+Jangan menyimpan kredensial di variabel berawalan `VITE_`, karena nilainya ikut masuk ke JavaScript yang bisa dibaca siapa pun.
 
 ## Konfigurasi
 
@@ -212,8 +225,9 @@ Salin `.env.example` menjadi `.env`, lalu sesuaikan:
 ```env
 VITE_API_URL=https://6ae305fe933120ae20f80e32.mockapi.io/requests
 VITE_PIC_API_URL=
-VITE_ADMIN_USER=admin
-VITE_ADMIN_PASS=admin123
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH=
+AUTH_SECRET=
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
 VITE_SUPABASE_BUCKET=attachments

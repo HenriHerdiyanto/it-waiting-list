@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n web,api,upload -c blue,magenta \"vite\" \"json-server db.json --port 3001\" \"node server/index.js\"",
+    "dev": "concurrently -k -n web,data,api -c blue,magenta,green \"vite\" \"json-server db.json --port 3001\" \"node api/index.js\"",
     "dev:web": "vite",
     "upload-server": "node server/index.js",
+    "api": "node api/index.js",
+    "hash-password": "node scripts/hashPassword.js",
     "start": "node server/index.js",
     "build": "vite build",
     "lint": "oxlint src server",

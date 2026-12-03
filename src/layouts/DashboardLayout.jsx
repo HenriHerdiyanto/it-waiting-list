@@ -126,8 +126,8 @@ export default function DashboardLayout() {
 
   const meta = getPageMeta(location.pathname);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     notify('Anda telah logout.', 'info');
     navigate('/login', { replace: true });
   };

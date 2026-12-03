@@ -11,6 +11,7 @@ import DashboardLayout from './layouts/DashboardLayout';
 import PublicListPage from './pages/PublicListPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import UserDashboardPage from './pages/UserDashboardPage';
 import WaitingListPage from './pages/WaitingListPage';
 import RequestFormPage from './pages/RequestFormPage';
 import PicListPage from './pages/PicListPage';
@@ -25,6 +26,7 @@ export default function App() {
           <DataProvider>
             <Routes>
               <Route path="/" element={<PublicListPage />} />
+              <Route path="/user-dashboard" element={<UserDashboardPage />} />
               <Route path="/login" element={<LoginPage />} />
 
               <Route element={<RequireAuth />}>

@@ -231,8 +231,30 @@ export function diffOrder(previous, next) {
   return next.filter((item) => previousOrder.get(String(item.id)) !== item.urutan);
 }
 
+/**
+ * JSON dengan urutan key yang selalu sama. Kolom jsonb di PostgreSQL/Supabase
+ * menyusun ulang key objek, sehingga JSON.stringify biasa selalu terlihat
+ * "berubah" dan memicu PUT ulang ke semua request setiap halaman dimuat.
+ */
+function stableStringify(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableStringify(entry)).join(',')}]`;
+  }
+
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value)
+      .filter((key) => value[key] !== undefined)
+      .sort();
+    return `{${keys
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(',')}}`;
+  }
+
+  return JSON.stringify(value ?? null);
+}
+
 function jsonDiff(a, b) {
-  return JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+  return stableStringify(a) !== stableStringify(b);
 }
 
 function hasMigrationChanges(original, item) {

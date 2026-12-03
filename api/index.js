@@ -32,6 +32,140 @@ if (SUPABASE_URL && SUPABASE_KEY) {
   supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 }
 
+/* --------------------------------- Auth ---------------------------------- */
+// Login diperiksa di server. Password disimpan sebagai hash scrypt di env
+// (buat dengan: node scripts/hashPassword.js "password-baru"), sesi disimpan
+// di cookie httpOnly yang ditandatangani HMAC, sehingga tidak bisa dipalsukan
+// dari browser dan tidak terbaca JavaScript.
+const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || '').trim();
+const ADMIN_PASSWORD_HASH = String(process.env.ADMIN_PASSWORD_HASH || '').trim();
+const AUTH_SECRET = String(process.env.AUTH_SECRET || '');
+const AUTH_CONFIGURED = Boolean(ADMIN_USERNAME && ADMIN_PASSWORD_HASH && AUTH_SECRET.length >= 32);
+const SESSION_COOKIE = 'itwl_session';
+const SESSION_TTL_SECONDS = Math.max(
+  300,
+  Number(process.env.SESSION_TTL_HOURS || 12) * 60 * 60,
+);
+const SECURE_COOKIE = Boolean(process.env.VERCEL) || process.env.NODE_ENV === 'production';
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 10;
+// Catatan: di Vercel setiap instance punya memori sendiri, jadi batas ini
+// bersifat per instance. Cukup untuk memperlambat tebakan password sederhana.
+const loginFailures = new Map();
+
+if (!AUTH_CONFIGURED) {
+  console.warn(
+    'Auth belum dikonfigurasi: isi ADMIN_USERNAME, ADMIN_PASSWORD_HASH, dan AUTH_SECRET (min. 32 karakter). Semua endpoint tulis akan ditolak.',
+  );
+}
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function verifyPassword(password, stored) {
+  // Format: scrypt$<salt-hex>$<hash-hex>
+  const [scheme, saltHex, hashHex] = String(stored).split('$');
+  if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
+
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), expected.length);
+  return expected.length > 0 && crypto.timingSafeEqual(actual, expected);
+}
+
+function signSession(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  return `${body}.${signature}`;
+}
+
+function readSession(token) {
+  if (!AUTH_CONFIGURED || !token) return null;
+
+  const [body, signature] = String(token).split('.');
+  if (!body || !signature) return null;
+
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  if (!safeEqual(signature, expected)) return null;
+
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!payload?.sub || typeof payload.exp !== 'number') return null;
+    if (payload.exp * 1000 < Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function readCookie(req, name) {
+  const header = req.headers.cookie || '';
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index === -1) continue;
+    if (part.slice(0, index).trim() === name) {
+      return decodeURIComponent(part.slice(index + 1).trim());
+    }
+  }
+  return null;
+}
+
+function sessionCookie(value, maxAgeSeconds) {
+  return [
+    `${SESSION_COOKIE}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Strict',
+    `Max-Age=${maxAgeSeconds}`,
+    SECURE_COOKIE ? 'Secure' : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
+function clientKey(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return forwarded || req.socket?.remoteAddress || 'unknown';
+}
+
+function isRateLimited(key) {
+  const entry = loginFailures.get(key);
+  if (!entry) return false;
+  if (Date.now() - entry.first > LOGIN_WINDOW_MS) {
+    loginFailures.delete(key);
+    return false;
+  }
+  return entry.count >= LOGIN_MAX_FAILURES;
+}
+
+function recordFailure(key) {
+  const entry = loginFailures.get(key);
+  if (!entry || Date.now() - entry.first > LOGIN_WINDOW_MS) {
+    loginFailures.set(key, { count: 1, first: Date.now() });
+    return;
+  }
+  entry.count += 1;
+}
+
+function requireAuth(req, res, next) {
+  if (!AUTH_CONFIGURED) {
+    res.status(503).json({ message: 'Login admin belum dikonfigurasi di server.' });
+    return;
+  }
+
+  const session = readSession(readCookie(req, SESSION_COOKIE));
+  if (!session) {
+    res.status(401).json({ message: 'Sesi login berakhir. Silakan login kembali.' });
+    return;
+  }
+
+  req.session = session;
+  next();
+}
+
 const ALLOWED_TYPES = new Map([
   ['image/jpeg', ['.jpg', '.jpeg']],
   ['image/png', ['.png']],
@@ -122,6 +256,57 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '1mb' }));
 
+// Auth Routes
+app.post('/api/auth/login', (req, res) => {
+  if (!AUTH_CONFIGURED) {
+    return res.status(503).json({ message: 'Login admin belum dikonfigurasi di server.' });
+  }
+
+  const key = clientKey(req);
+  if (isRateLimited(key)) {
+    return res
+      .status(429)
+      .json({ message: 'Terlalu banyak percobaan login. Coba lagi 15 menit lagi.' });
+  }
+
+  const username = String(req.body?.username ?? '');
+  const password = String(req.body?.password ?? '');
+  // Selalu jalankan scrypt agar waktu respons tidak membocorkan username yang benar.
+  const passwordOk = verifyPassword(password, ADMIN_PASSWORD_HASH);
+  const userOk = safeEqual(username, ADMIN_USERNAME);
+
+  if (!userOk || !passwordOk) {
+    recordFailure(key);
+    return res.status(401).json({ message: 'Username atau password salah.' });
+  }
+
+  loginFailures.delete(key);
+  const now = Math.floor(Date.now() / 1000);
+  const token = signSession({ sub: ADMIN_USERNAME, iat: now, exp: now + SESSION_TTL_SECONDS });
+  res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_SECONDS));
+  return res.json({ authenticated: true, user: ADMIN_USERNAME });
+});
+
+app.post('/api/auth/logout', (_req, res) => {
+  res.setHeader('Set-Cookie', sessionCookie('', 0));
+  res.status(204).end();
+});
+
+app.get('/api/auth/me', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const session = readSession(readCookie(req, SESSION_COOKIE));
+  res.json({ authenticated: Boolean(session), user: session?.sub ?? null });
+});
+
+// Semua perubahan data wajib login. GET tetap publik untuk halaman read-only.
+app.post('/api/requests', requireAuth);
+app.put('/api/requests/:id', requireAuth);
+app.delete('/api/requests/:id', requireAuth);
+app.post('/api/pics', requireAuth);
+app.put('/api/pics/:id', requireAuth);
+app.delete('/api/pics/:id', requireAuth);
+app.post('/api/uploads', requireAuth);
+
 // Supabase API Routes
 app.get('/api/requests', async (_req, res) => {
   if (!supabase) return res.status(500).json({ message: 'Supabase belum dikonfigurasi.' });
@@ -190,7 +375,7 @@ app.delete('/api/pics/:id', async (req, res) => {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, supabaseConnected: !!supabase, maxFileSizeMb: MAX_UPLOAD_MB, maxFiles: MAX_FILES });
+  res.json({ ok: true, supabaseConnected: !!supabase, authConfigured: AUTH_CONFIGURED, maxFileSizeMb: MAX_UPLOAD_MB, maxFiles: MAX_FILES });
 });
 
 app.use(
