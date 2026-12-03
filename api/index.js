@@ -37,9 +37,23 @@ if (SUPABASE_URL && SUPABASE_KEY) {
 // (buat dengan: node scripts/hashPassword.js "password-baru"), sesi disimpan
 // di cookie httpOnly yang ditandatangani HMAC, sehingga tidak bisa dipalsukan
 // dari browser dan tidak terbaca JavaScript.
-const ADMIN_USERNAME = String(process.env.ADMIN_USERNAME || '').trim();
-const ADMIN_PASSWORD_HASH = String(process.env.ADMIN_PASSWORD_HASH || '').trim();
-const AUTH_SECRET = String(process.env.AUTH_SECRET || '');
+// Toleran terhadap kesalahan salin yang umum di dashboard Vercel:
+// spasi di ujung, tanda kutip pembungkus, atau ikut menyalin "NAMA_VARIABEL=".
+function cleanEnv(name) {
+  let value = String(process.env[name] ?? '').trim();
+  if (value.startsWith(`${name}=`)) value = value.slice(name.length + 1).trim();
+  const quoted =
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")));
+  if (quoted) value = value.slice(1, -1).trim();
+  return value;
+}
+
+const ADMIN_USERNAME = cleanEnv('ADMIN_USERNAME');
+const ADMIN_PASSWORD_HASH = cleanEnv('ADMIN_PASSWORD_HASH');
+const AUTH_SECRET = cleanEnv('AUTH_SECRET');
+const HASH_FORMAT_VALID = /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/i.test(ADMIN_PASSWORD_HASH);
 const AUTH_CONFIGURED = Boolean(ADMIN_USERNAME && ADMIN_PASSWORD_HASH && AUTH_SECRET.length >= 32);
 const SESSION_COOKIE = 'itwl_session';
 const SESSION_TTL_SECONDS = Math.max(
@@ -53,6 +67,12 @@ const LOGIN_MAX_FAILURES = 10;
 // Catatan: di Vercel setiap instance punya memori sendiri, jadi batas ini
 // bersifat per instance. Cukup untuk memperlambat tebakan password sederhana.
 const loginFailures = new Map();
+
+if (ADMIN_PASSWORD_HASH && !HASH_FORMAT_VALID) {
+  console.warn(
+    'ADMIN_PASSWORD_HASH tidak berformat scrypt$<salt>$<hash>. Salin ulang hasil scripts/hashPassword.js secara utuh.',
+  );
+}
 
 if (!AUTH_CONFIGURED) {
   console.warn(
@@ -68,8 +88,10 @@ function safeEqual(a, b) {
 
 function verifyPassword(password, stored) {
   // Format: scrypt$<salt-hex>$<hash-hex>
-  const [scheme, saltHex, hashHex] = String(stored).split('$');
-  if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
+  // Hanya terima hash utuh (salt 16 byte, hash 64 byte). Hash terpotong
+  // akan tetap "cocok" untuk sebagian byte, jadi harus ditolak.
+  if (!HASH_FORMAT_VALID) return false;
+  const [, saltHex, hashHex] = String(stored).split('$');
 
   const expected = Buffer.from(hashHex, 'hex');
   const actual = crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), expected.length);
@@ -269,11 +291,11 @@ app.post('/api/auth/login', (req, res) => {
       .json({ message: 'Terlalu banyak percobaan login. Coba lagi 15 menit lagi.' });
   }
 
-  const username = String(req.body?.username ?? '');
+  const username = String(req.body?.username ?? '').trim();
   const password = String(req.body?.password ?? '');
   // Selalu jalankan scrypt agar waktu respons tidak membocorkan username yang benar.
   const passwordOk = verifyPassword(password, ADMIN_PASSWORD_HASH);
-  const userOk = safeEqual(username, ADMIN_USERNAME);
+  const userOk = safeEqual(username.toLowerCase(), ADMIN_USERNAME.toLowerCase());
 
   if (!userOk || !passwordOk) {
     recordFailure(key);
@@ -375,7 +397,14 @@ app.delete('/api/pics/:id', async (req, res) => {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, supabaseConnected: !!supabase, authConfigured: AUTH_CONFIGURED, maxFileSizeMb: MAX_UPLOAD_MB, maxFiles: MAX_FILES });
+  res.json({ ok: true, supabaseConnected: !!supabase, authConfigured: AUTH_CONFIGURED,
+    // Hanya true/false, tidak membocorkan nilai rahasia.
+    authDiagnostics: {
+      usernameSet: Boolean(ADMIN_USERNAME),
+      passwordHashFormatValid: HASH_FORMAT_VALID,
+      secretLongEnough: AUTH_SECRET.length >= 32,
+    },
+    maxFileSizeMb: MAX_UPLOAD_MB, maxFiles: MAX_FILES });
 });
 
 app.use(
