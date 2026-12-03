@@ -121,6 +121,9 @@ export default function UserDashboardPage() {
           <Link to="/" className="btn btn-primary">
             Lihat Daftar Request
           </Link>
+          <Link to="/user-statistik-pic" className="btn btn-outline">
+            Statistik PIC
+          </Link>
         </div>
       </section>
 

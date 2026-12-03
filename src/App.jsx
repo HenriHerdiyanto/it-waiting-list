@@ -12,6 +12,7 @@ import PublicListPage from './pages/PublicListPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import UserDashboardPage from './pages/UserDashboardPage';
+import UserPicStatsPage from './pages/UserPicStatsPage';
 import WaitingListPage from './pages/WaitingListPage';
 import RequestFormPage from './pages/RequestFormPage';
 import PicListPage from './pages/PicListPage';
@@ -27,6 +28,10 @@ export default function App() {
             <Routes>
               <Route path="/" element={<PublicListPage />} />
               <Route path="/user-dashboard" element={<UserDashboardPage />} />
+              <Route
+                path="/user-statistik-pic"
+                element={<UserPicStatsPage />}
+              />
               <Route path="/login" element={<LoginPage />} />
 
               <Route element={<RequireAuth />}>

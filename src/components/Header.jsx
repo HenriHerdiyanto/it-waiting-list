@@ -12,6 +12,9 @@ export default function Header({ isLoggedIn = false }) {
         <Link to="/user-dashboard" className="btn btn-outline">
           Dashboard User
         </Link>
+        <Link to="/user-statistik-pic" className="btn btn-outline">
+          Statistik PIC
+        </Link>
         {isLoggedIn ? (
           <Link to="/dashboard" className="btn btn-primary">
             Buka Dashboard
