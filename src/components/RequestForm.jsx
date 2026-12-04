@@ -335,6 +335,13 @@ export default function RequestForm({
           durasiHari={duration}
           disabled={saving}
           onChange={(value) => onChange('roadmap', value)}
+          onDurationChange={(value) => {
+            setDurationInput(String(value));
+            applySchedule(form.mulai, value);
+            if (roadmap.length > 0) {
+              onChange('roadmap', syncRoadmapDates(roadmap, form.mulai));
+            }
+          }}
         />
       </section>
 

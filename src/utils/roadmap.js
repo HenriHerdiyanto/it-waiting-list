@@ -123,7 +123,12 @@ export function validateRoadmap(roadmap, durationDays) {
   return null;
 }
 
-/** Menyesuaikan total durasi langkah agar sama dengan durasi request. */
+/**
+ * Menyesuaikan total durasi langkah agar sedekat mungkin dengan durasi request.
+ * Langkah TIDAK PERNAH dihapus: setiap langkah minimal 1 hari. Jika jumlah langkah
+ * lebih banyak dari durasi request, total tetap lebih panjang dan durasi request
+ * yang harus menyesuaikan (lihat fitRoadmapToDuration).
+ */
 export function balanceRoadmap(roadmap, durationDays, startKey) {
   const target = Math.max(1, Math.floor(Number(durationDays) || 1));
   const steps = Array.isArray(roadmap) ? [...roadmap] : [];
@@ -145,21 +150,36 @@ export function balanceRoadmap(roadmap, durationDays, startKey) {
 
     for (let index = steps.length - 1; index >= 0 && excess > 0; index -= 1) {
       const current = toDuration(steps[index].durasiHari);
-      const reduction = Math.min(current, excess);
+      const reduction = Math.min(current - 1, excess);
+      if (reduction <= 0) continue;
 
-      if (current - reduction <= 0) {
-        steps.splice(index, 1);
-        excess -= current;
-      } else {
-        steps[index] = {
-          ...steps[index],
-          durasiHari: current - reduction,
-        };
-        excess -= reduction;
-      }
+      steps[index] = {
+        ...steps[index],
+        durasiHari: current - reduction,
+      };
+      excess -= reduction;
     }
   }
 
   return syncRoadmapDates(steps, startKey);
 }
 
+
+/**
+ * Dipakai saat menyimpan. Roadmap adalah rincian rencana, jadi tidak boleh hilang:
+ * - roadmap lebih pendek dari durasi request -> langkah terakhir diperpanjang;
+ * - roadmap lebih panjang -> durasi request dinaikkan mengikuti total roadmap.
+ */
+export function fitRoadmapToDuration(roadmap, durationDays, startKey) {
+  const requested = Math.max(1, Math.floor(Number(durationDays) || 1));
+  const steps = Array.isArray(roadmap) ? roadmap : [];
+
+  if (steps.length === 0) return { roadmap: [], durasiHari: requested };
+
+  const total = totalRoadmapDays(steps);
+  if (total > requested) {
+    return { roadmap: syncRoadmapDates(steps, startKey), durasiHari: total };
+  }
+
+  return { roadmap: balanceRoadmap(steps, requested, startKey), durasiHari: requested };
+}

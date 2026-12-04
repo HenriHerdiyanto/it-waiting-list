@@ -15,7 +15,7 @@ import {
   normalizeLinkUrl,
 } from './links';
 import { normalizePicNames } from './pic';
-import { balanceRoadmap, validateRoadmap } from './roadmap';
+import { fitRoadmapToDuration, validateRoadmap } from './roadmap';
 
 export function createEmptyForm() {
   return {
@@ -57,12 +57,15 @@ export function formFromRequest(request) {
 export function buildRequestPayload(form, existing) {
   const now = new Date().toISOString();
   const mulai = normalizeStart(form.mulai);
-  const durasiHari = Math.max(1, Math.floor(Number(form.durasiHari) || 1));
-  const estimasiSelesai = mulai ? calculateEndDate(mulai, durasiHari) : null;
   const sourceRoadmap = Array.isArray(form.roadmap) ? form.roadmap : [];
-  // Rapikan total durasi roadmap jika pengguna mengubah durasi request.
-  const roadmap =
-    sourceRoadmap.length > 0 ? balanceRoadmap(sourceRoadmap, durasiHari, mulai) : [];
+  // Roadmap tidak boleh terpotong. Jika roadmap lebih panjang dari durasi request,
+  // durasi request ikut dinaikkan agar semua langkah tersimpan.
+  const { roadmap, durasiHari } = fitRoadmapToDuration(
+    sourceRoadmap,
+    form.durasiHari,
+    mulai,
+  );
+  const estimasiSelesai = mulai ? calculateEndDate(mulai, durasiHari) : null;
   const links = normalizeLinks(form.links).map((link) => ({
     ...link,
     url: normalizeLinkUrl(link.url),

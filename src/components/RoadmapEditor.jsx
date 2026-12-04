@@ -15,11 +15,19 @@ const STEP_STATUS_OPTIONS = [
   { value: 'skipped', label: 'Dilewati' },
 ];
 
-export default function RoadmapEditor({ roadmap = [], mulai, durasiHari, disabled, onChange }) {
+export default function RoadmapEditor({
+  roadmap = [],
+  mulai,
+  durasiHari,
+  disabled,
+  onChange,
+  onDurationChange,
+}) {
   const target = Math.max(1, Math.floor(Number(durasiHari) || 1));
   const total = totalRoadmapDays(roadmap);
   const progress = roadmapProgress(roadmap);
   const isBalanced = roadmap.length === 0 || total === target;
+  const roadmapLonger = roadmap.length > 0 && total > target;
 
   const commit = (next) => {
     onChange(syncRoadmapDates(next, mulai));
@@ -73,14 +81,25 @@ export default function RoadmapEditor({ roadmap = [], mulai, durasiHari, disable
             + Langkah
           </button>
 
-          {roadmap.length > 0 && !isBalanced && (
+          {roadmapLonger && onDurationChange && (
             <button
               type="button"
               className="btn btn-warning btn-small"
               disabled={disabled}
+              onClick={() => onDurationChange(total)}
+            >
+              Pakai durasi roadmap ({total} hari)
+            </button>
+          )}
+
+          {roadmap.length > 0 && !isBalanced && !(roadmapLonger && roadmap.length >= total) && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              disabled={disabled}
               onClick={() => commit(balanceRoadmap(roadmap, target, mulai))}
             >
-              Samakan durasi
+              {roadmapLonger ? 'Ringkas langkah' : 'Samakan durasi'}
             </button>
           )}
         </div>
@@ -187,10 +206,19 @@ export default function RoadmapEditor({ roadmap = [], mulai, durasiHari, disable
         </div>
       )}
 
-      {roadmap.length > 0 && !isBalanced && (
+      {roadmapLonger && (
         <p className="roadmap-warning">
-          ⚠️ Total durasi roadmap ({total} hari) belum sama dengan durasi request ({target} hari).
-          Gunakan tombol <strong>Samakan durasi</strong> atau sesuaikan manual.
+          ⚠️ Roadmap butuh {total} hari, lebih panjang dari durasi request ({target} hari).
+          Saat disimpan, durasi request otomatis menjadi <strong>{total} hari</strong> agar semua
+          langkah tersimpan.
+        </p>
+      )}
+
+      {roadmap.length > 0 && !isBalanced && !roadmapLonger && (
+        <p className="roadmap-warning">
+          ⚠️ Total roadmap ({total} hari) lebih pendek dari durasi request ({target} hari). Saat
+          disimpan, langkah terakhir diperpanjang. Gunakan <strong>Samakan durasi</strong> untuk
+          melihatnya sekarang.
         </p>
       )}
     </div>
