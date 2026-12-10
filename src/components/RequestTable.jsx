@@ -33,6 +33,7 @@ export default function RequestTable({
   onReopen,
   onRevise,
   onDetail,
+  onShare,
 }) {
   const [dragState, setDragState] = useState({ id: null, overId: null });
   const ignoreClickRef = useRef(false);
@@ -334,6 +335,16 @@ export default function RequestTable({
                             className="btn-action btn-detail"
                           >
                             📋 Detail
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onShare?.(req)}
+                            disabled={busy}
+                            className="btn-action btn-share"
+                            title="Salin link share read-only ke requester/PIC"
+                          >
+                            🔗 Share
                           </button>
 
                           <button

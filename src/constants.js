@@ -136,4 +136,5 @@ export const EMPTY_FORM = {
   attachments: [],
   pendingFiles: [],
   roadmap: [],
+  shareToken: null,
 };

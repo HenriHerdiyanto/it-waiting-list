@@ -16,6 +16,7 @@ import {
 } from './links';
 import { normalizePicNames } from './pic';
 import { fitRoadmapToDuration, validateRoadmap } from './roadmap';
+import { generateShareToken } from './share';
 
 export function createEmptyForm() {
   return {
@@ -25,6 +26,7 @@ export function createEmptyForm() {
     attachments: [],
     pendingFiles: [],
     roadmap: [],
+    shareToken: generateShareToken(),
   };
 }
 
@@ -51,6 +53,7 @@ export function formFromRequest(request) {
     attachments: normalizeAttachments(request.attachments),
     pendingFiles: [],
     roadmap: request.roadmap.map((step) => ({ ...step })),
+    shareToken: request.shareToken ?? null,
   };
 }
 
@@ -94,6 +97,7 @@ export function buildRequestPayload(form, existing) {
     links,
     attachments: normalizeAttachments(form.attachments),
     roadmap,
+    shareToken: form.shareToken || existing?.shareToken || generateShareToken(),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     actualStart:

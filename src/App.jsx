@@ -9,6 +9,7 @@ import { DataProvider } from './contexts/DataContext';
 import RequireAuth from './routes/RequireAuth';
 import DashboardLayout from './layouts/DashboardLayout';
 import PublicListPage from './pages/PublicListPage';
+import SharePage from './pages/SharePage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import UserDashboardPage from './pages/UserDashboardPage';
@@ -27,6 +28,7 @@ export default function App() {
           <DataProvider>
             <Routes>
               <Route path="/" element={<PublicListPage />} />
+              <Route path="/share/:token" element={<SharePage />} />
               <Route path="/user-dashboard" element={<UserDashboardPage />} />
               <Route
                 path="/user-statistik-pic"

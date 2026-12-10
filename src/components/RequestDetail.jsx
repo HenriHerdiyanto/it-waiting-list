@@ -45,9 +45,9 @@ function HistoryDates({ entry }) {
   );
 }
 
-export default function RequestDetail({ request, busy, isLoggedIn, onClose, onToggleStep }) {
+export default function RequestDetail({ request, busy, isLoggedIn, onClose, onShare, onToggleStep }) {
   useEffect(() => {
-    if (!request) return undefined;
+    if (!request || !onClose) return undefined;
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -88,10 +88,29 @@ export default function RequestDetail({ request, busy, isLoggedIn, onClose, onTo
               {picLabel ? ` · PIC ${picLabel}` : ''}
             </p>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup">
-            ×
-          </button>
+          {onClose && (
+            <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup">
+              ×
+            </button>
+          )}
         </div>
+
+        {onShare && isLoggedIn && (
+          <div className="detail-share">
+            <button
+              type="button"
+              className="btn btn-primary btn-share"
+              onClick={() => onShare(request)}
+              disabled={busy}
+            >
+              🔗 Salin Link Share
+            </button>
+            <span className="hint">
+              Bagikan tautan ini ke requester atau PIC. Halaman hanya bisa dilihat,
+              tidak bisa diubah.
+            </span>
+          </div>
+        )}
 
         <div className="detail-badges">
           <PriorityBadge value={request.prioritas} />

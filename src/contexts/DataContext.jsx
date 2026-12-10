@@ -37,6 +37,7 @@ import {
 } from '../services/picStore';
 import { useToastContext } from './ToastContext';
 import { useAuth } from './AuthContext';
+import { buildShareUrl, generateShareToken } from '../utils/share';
 
 const DataContext = createContext(null);
 
@@ -410,8 +411,48 @@ export function DataProvider({ children }) {
     [notify, requests],
   );
 
-  const toggleRoadmapStep = useCallback(
-    async (req, step) => {
+  /**
+   * Mengembalikan URL share untuk request. Jika belum punya token, buat token
+   * baru lalu simpan permanen ke API agar tautan tetap sama saat dibagikan ulang.
+   */
+  const ensureShareLink = useCallback(
+    async (req) => {
+      if (!req) return '';
+
+      if (req.shareToken) return buildShareUrl(req.shareToken);
+
+      const token = generateShareToken();
+      const payload = {
+        ...req,
+        shareToken: token,
+        updatedAt: new Date().toISOString(),
+      };
+
+      setBusyId(req.id);
+
+      try {
+        const saved = normalizeRequest(await updateRequest(req.id, payload), 0);
+        setRequests((current) =>
+          sortRequests(
+            current.map((item) =>
+              String(item.id) === String(req.id)
+                ? { ...saved, urutan: req.urutan }
+                : item,
+            ),
+          ),
+        );
+        return buildShareUrl(token);
+      } catch (error) {
+        notify(error.message || 'Gagal membuat link share.', 'error');
+        return '';
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [notify],
+  );
+
+  const toggleRoadmapStep = useCallback(    async (req, step) => {
       if (busyId) return;
 
       const nextRoadmap = req.roadmap.map((item) =>
@@ -621,6 +662,7 @@ export function DataProvider({ children }) {
       reopenRequest,
       reviseRequest,
       toggleRoadmapStep,
+      ensureShareLink,
       pics,
       picMode,
       picError,
@@ -645,6 +687,7 @@ export function DataProvider({ children }) {
       reopenRequest,
       reviseRequest,
       toggleRoadmapStep,
+      ensureShareLink,
       pics,
       picMode,
       picError,

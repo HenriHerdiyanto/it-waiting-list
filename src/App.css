@@ -1426,6 +1426,27 @@ tr.is-drop-target td {
   background-color: #0284c7;
 }
 
+.btn-share {
+  background-color: #0f766e;
+  color: #ffffff;
+}
+.btn-share:hover:not(:disabled) {
+  background-color: #115e59;
+}
+
+.detail-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 0;
+}
+
+.detail-share .hint {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
 /* --- FILTER TANGGAL --- */
 .date-filter {
   display: inline-flex;

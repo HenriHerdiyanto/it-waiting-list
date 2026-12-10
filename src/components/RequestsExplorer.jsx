@@ -25,6 +25,7 @@ import RequestDetail from './RequestDetail';
 import Pagination from './Pagination';
 import ShiftImpactDialog from './ShiftImpactDialog';
 import { ErrorState, LoadingState } from './Feedback';
+import { copyToClipboard } from '../utils/share';
 
 const VALID_TABS = [TAB_ACTIVE, TAB_REVISI, TAB_PENDING, TAB_DONE];
 
@@ -46,6 +47,7 @@ export default function RequestsExplorer({
     applyOrder,
     reopenRequest,
     toggleRoadmapStep,
+    ensureShareLink,
   } = useData();
   const { notify } = useToastContext();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -248,6 +250,18 @@ export default function RequestsExplorer({
     }
   };
 
+  const handleShare = async (req) => {
+    if (busy) return;
+    const url = await ensureShareLink(req);
+    if (!url) return;
+
+    const ok = await copyToClipboard(url);
+    notify(
+      ok ? 'Link share disalin ke clipboard.' : 'Gagal menyalin link. Salin manual dari notifikasi.',
+      ok ? 'success' : 'warning',
+    );
+  };
+
   const busy = Boolean(busyId) || saving;
 
   return (
@@ -319,6 +333,7 @@ export default function RequestsExplorer({
             onReopen={handleReopen}
             onRevise={onRevise}
             onDetail={(req) => setDetailId(req.id)}
+            onShare={handleShare}
           />
 
           <Pagination
@@ -342,6 +357,7 @@ export default function RequestsExplorer({
           isLoggedIn={isAdmin}
           onClose={() => setDetailId(null)}
           onToggleStep={toggleRoadmapStep}
+          onShare={handleShare}
         />
       )}
 
