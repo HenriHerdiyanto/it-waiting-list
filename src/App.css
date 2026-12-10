@@ -2164,6 +2164,93 @@ tr.is-drop-target td {
   background: #f8fafc;
 }
 
+/* --- HALAMAN SHARE PUBLIK --- */
+.share-page-container {
+  width: min(900px, 94%);
+  margin: 40px auto;
+  background: transparent;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.share-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 28px 32px;
+  margin-bottom: 18px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0f766e 0%, #0ea5e9 100%);
+  color: #ffffff;
+  box-shadow: 0 14px 34px rgba(15, 118, 110, 0.24);
+}
+
+.share-page-header .eyebrow {
+  color: rgba(255, 255, 255, 0.82);
+  letter-spacing: 0.14em;
+}
+
+.share-page-header h1 {
+  margin: 6px 0 8px;
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.share-meta-sub {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.share-page-header .btn-ghost {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.share-page-header .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.share-card {
+  background: var(--bg-card, #ffffff);
+  padding: 28px 34px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.share-card .detail-section:first-of-type {
+  border-top: none;
+}
+
+.share-card .detail-section h4 {
+  font-size: 1.02rem;
+}
+
+@media (max-width: 640px) {
+  .share-page-container {
+    margin: 20px auto;
+  }
+
+  .share-page-header {
+    padding: 22px 20px;
+    border-radius: 16px;
+  }
+
+  .share-card {
+    padding: 20px 18px;
+    border-radius: 16px;
+  }
+}
+
+
 .attachment-thumb-link {
   flex-shrink: 0;
   display: inline-flex;

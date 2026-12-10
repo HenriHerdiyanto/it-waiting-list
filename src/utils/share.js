@@ -10,13 +10,20 @@ const TOKEN_LENGTH = 22;
  * Digunakan sebagai kunci halaman share agar tidak mudah ditebak.
  */
 export function generateShareToken() {
-  const bytes = new Uint8Array(Math.ceil((TOKEN_LENGTH * 6) / 8));
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll(/\+/g, '-')
-    .replaceAll(/\//g, '_')
-    .replaceAll(/=+$/, '')
-    .slice(0, TOKEN_LENGTH);
+  try {
+    const cryptoObj = window.crypto || window.msCrypto;
+    if (!cryptoObj) throw new Error('Crypto API tidak didukung');
+    const bytes = new Uint8Array(Math.ceil((TOKEN_LENGTH * 6) / 8));
+    cryptoObj.getRandomValues(bytes);
+    return btoa(String.fromCharCode(...bytes))
+      .replaceAll(/\+/g, '-')
+      .replaceAll(/\//g, '_')
+      .replaceAll(/=+$/, '')
+      .slice(0, TOKEN_LENGTH);
+  } catch (e) {
+    console.error('Gagal generate token, fallback ke Math.random:', e);
+    return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+  }
 }
 
 /**

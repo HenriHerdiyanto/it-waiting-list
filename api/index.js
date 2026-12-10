@@ -344,6 +344,24 @@ app.get('/api/requests/:id', async (req, res) => {
   res.json(data);
 });
 
+// Halaman share read-only: cari satu request berdasarkan token.
+app.get('/api/share/:token', async (req, res) => {
+  if (!supabase) return res.status(500).json({ message: 'Supabase belum dikonfigurasi.' });
+  const token = String(req.params.token || '').trim();
+  if (!/^[A-Za-z0-9_-]{10,64}$/.test(token)) {
+    return res.status(404).json({ message: 'Tautan share tidak valid.' });
+  }
+  const { data, error } = await supabase
+    .from('requests')
+    .select('*')
+    .eq('shareToken', token)
+    .maybeSingle();
+  if (error) return res.status(500).json({ message: error.message });
+  if (!data) return res.status(404).json({ message: 'Tautan share tidak valid.' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(data);
+});
+
 app.post('/api/requests', async (req, res) => {
   if (!supabase) return res.status(500).json({ message: 'Supabase belum dikonfigurasi.' });
   const payload = req.body;

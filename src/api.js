@@ -48,6 +48,12 @@ async function request(url, options = {}) {
 
 export const fetchRequests = () => request(API_URL);
 
+// Endpoint share hanya mengembalikan satu request yang cocok dengan token.
+const SHARE_URL = String(import.meta.env.VITE_SHARE_API_URL || '/api/share').replace(/\/+$/, '');
+
+export const fetchSharedRequest = (token) =>
+  request(`${SHARE_URL}/${encodeURIComponent(token)}`, { cache: 'no-store' });
+
 export const createRequest = (payload) =>
   request(API_URL, { method: 'POST', body: JSON.stringify(payload) });
 

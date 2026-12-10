@@ -256,10 +256,14 @@ export default function RequestsExplorer({
     if (!url) return;
 
     const ok = await copyToClipboard(url);
-    notify(
-      ok ? 'Link share disalin ke clipboard.' : 'Gagal menyalin link. Salin manual dari notifikasi.',
-      ok ? 'success' : 'warning',
-    );
+    if (ok) {
+      notify('Link share disalin ke clipboard.');
+      return;
+    }
+
+    // Clipboard bisa diblokir browser (mis. setelah menunggu respons server).
+    // Tampilkan link agar admin tetap bisa menyalinnya manual.
+    window.prompt('Clipboard tidak tersedia. Salin link share berikut:', url);
   };
 
   const busy = Boolean(busyId) || saving;
